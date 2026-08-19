@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PhishGuard AI // Terminal</title>
+<style>
+  :root {
+    --bg: #0b0f0d;
+    --panel: #10160f;
+    --green: #39ff8a;
+    --green-dim: #1f8f4f;
+    --red: #ff4d4d;
+    --amber: #ffcf5c;
+    --text: #cdeedd;
+    --border: #1f3d2b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Courier New', Consolas, monospace;
+    margin: 0;
+    padding: 24px;
+    min-height: 100vh;
+  }
+  .crt-overlay {
+    position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(
+      0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px,
+      transparent 1px, transparent 3px
+    );
+    z-index: 100;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  .titlebar {
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, #12190f, #0d120c);
+    border-radius: 6px 6px 0 0;
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot.r { background: #ff5f56; }
+  .dot.y { background: #ffbd2e; }
+  .dot.g { background: #27c93f; }
+  .titlebar span { margin-left: 12px; color: #7fae8f; font-size: 13px; }
+
+  .terminal {
+    border: 1px solid var(--border);
+    border-top: none;
+    background: var(--panel);
+    border-radius: 0 0 6px 6px;
+    padding: 22px 26px 28px;
+  }
+  h1 {
+    color: var(--green);
+    font-size: 20px;
+    margin: 0 0 4px;
+    text-shadow: 0 0 8px rgba(57,255,138,0.4);
+  }
+  .subtitle { color: #6f9a80; font-size: 13px; margin-bottom: 22px; }
+  .prompt { color: var(--green-dim); }
+
+  .tabs { display: flex; gap: 2px; margin-bottom: 18px; }
+  .tab {
+    flex: 1; text-align: center; padding: 10px; cursor: pointer;
+    background: #0d1410; border: 1px solid var(--border);
+    color: #7fae8f; font-size: 13px; letter-spacing: 0.5px;
+  }
+  .tab.active { color: var(--green); border-color: var(--green-dim); background: #10190f; }
+
+  textarea, input[type=text] {
+    width: 100%;
+    background: #0a0f0a;
+    border: 1px solid var(--border);
+    color: var(--green);
+    font-family: inherit;
+    font-size: 14px;
+    padding: 12px;
+    border-radius: 4px;
+    resize: vertical;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--green-dim); }
+
+  button {
+    margin-top: 14px;
+    background: #0f2417;
+    color: var(--green);
+    border: 1px solid var(--green-dim);
+    padding: 10px 22px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+  button:hover { background: #16341f; box-shadow: 0 0 10px rgba(57,255,138,0.25); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .panel-hidden { display: none; }
+
+  .result {
+    margin-top: 22px;
+    border: 1px solid var(--border);
+    background: #0a0f0a;
+    padding: 18px;
+    border-radius: 4px;
+    display: none;
+  }
+  .result.show { display: block; }
+  .verdict { font-size: 18px; font-weight: bold; letter-spacing: 1px; }
+  .verdict.phish { color: var(--red); text-shadow: 0 0 8px rgba(255,77,77,0.4); }
+  .verdict.legit { color: var(--green); text-shadow: 0 0 8px rgba(57,255,138,0.4); }
+
+  .meter-track {
+    height: 10px; background: #17251a; border-radius: 5px; margin: 10px 0;
+    overflow: hidden; border: 1px solid var(--border);
+  }
+  .meter-fill { height: 100%; transition: width 0.4s ease; }
+
+  .feat-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px;
+    margin-top: 14px; font-size: 12.5px; color: #8fbf9f;
+  }
+  .feat-grid div span { color: var(--green); }
+
+  .footer-note {
+    margin-top: 20px; font-size: 11.5px; color: #4f7a5f; line-height: 1.6;
+  }
+  .blink { animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="crt-overlay"></div>
+<div class="wrap">
+  <div class="titlebar">
+    <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+    <span>root@phishguard:~$</span>
+  </div>
+  <div class="terminal">
+    <h1>&gt; PhishGuard AI<span class="blink">_</span></h1>
+    <div class="subtitle">AI-powered phishing URL &amp; email detector // NLP + ML classifier</div>
+
+    <div class="tabs">
+      <div class="tab active" id="tab-url" onclick="switchTab('url')">[ CHECK URL ]</div>
+      <div class="tab" id="tab-email" onclick="switchTab('email')">[ CHECK EMAIL ]</div>
+    </div>
+
+    <div id="panel-url">
+      <div class="prompt">$ enter_url --scan</div>
+      <input type="text" id="urlInput" placeholder="https://example.com/login" />
+      <br>
+      <button onclick="checkUrl()" id="urlBtn">RUN SCAN</button>
+    </div>
+
+    <div id="panel-email" class="panel-hidden">
+      <div class="prompt">$ paste_email_body --analyze</div>
+      <textarea id="emailInput" rows="6" placeholder="Paste the email text here..."></textarea>
+      <br>
+      <button onclick="checkEmail()" id="emailBtn">RUN SCAN</button>
+    </div>
+
+    <div class="result" id="result">
+      <div class="verdict" id="verdict"></div>
+      <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+      <div id="confidenceText" style="font-size:12.5px; color:#8fbf9f;"></div>
+      <div class="feat-grid" id="featGrid"></div>
+    </div>
+
+    <div class="footer-note">
+      &gt; This tool uses a locally trained model (Random Forest / Logistic Regression + TF-IDF).<br>
+      &gt; Trained on synthetic pattern data for demo purposes — swap in a real dataset for production use.<br>
+      &gt; No data leaves this machine; all inference runs on your Flask server.
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.getElementById('tab-url').classList.toggle('active', tab === 'url');
+  document.getElementById('tab-email').classList.toggle('active', tab === 'email');
+  document.getElementById('panel-url').classList.toggle('panel-hidden', tab !== 'url');
+  document.getElementById('panel-email').classList.toggle('panel-hidden', tab !== 'email');
+  document.getElementById('result').classList.remove('show');
+}
+
+function renderResult(data) {
+  const result = document.getElementById('result');
+  const verdict = document.getElementById('verdict');
+  const meterFill = document.getElementById('meterFill');
+  const confidenceText = document.getElementById('confidenceText');
+  const featGrid = document.getElementById('featGrid');
+
+  if (data.error) {
+    verdict.textContent = 'ERROR: ' + data.error;
+    verdict.className = 'verdict phish';
+    result.classList.add('show');
+    return;
+  }
+
+  const isPhish = data.prediction === 'Phishing';
+  verdict.textContent = isPhish ? '⚠ PHISHING DETECTED' : '✓ LOOKS LEGITIMATE';
+  verdict.className = 'verdict ' + (isPhish ? 'phish' : 'legit');
+
+  meterFill.style.width = data.phishing_confidence + '%';
+  meterFill.style.background = isPhish ? 'var(--red)' : 'var(--green)';
+
+  confidenceText.textContent = 'Phishing confidence score: ' + data.phishing_confidence + '%';
+
+  featGrid.innerHTML = '';
+  for (const [key, val] of Object.entries(data.features)) {
+    const div = document.createElement('div');
+    div.innerHTML = key + ': <span>' + val + '</span>';
+    featGrid.appendChild(div);
+  }
+
+  result.classList.add('show');
+}
+
+async function checkUrl() {
+  const url = document.getElementById('urlInput').value;
+  const btn = document.getElementById('urlBtn');
+  btn.disabled = true; btn.textContent = 'SCANNING...';
+  try {
+    const res = await fetch('/api/check-url', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url})
+    });
+    renderResult(await res.json());
+  } catch (e) {
+    renderResult({error: 'Could not reach server.'});
+  }
+  btn.disabled = false; btn.textContent = 'RUN SCAN';
+}
+
+async function checkEmail() {
+  const text = document.getElementById('emailInput').value;
+  const btn = document.getElementById('emailBtn');
+  btn.disabled = true; btn.textContent = 'SCANNING...';
+  try {
+    const res = await fetch('/api/check-email', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text})
+    });
+    renderResult(await res.json());
+  } catch (e) {
+    renderResult({error: 'Could not reach server.'});
+  }
+  btn.disabled = false; btn.textContent = 'RUN SCAN';
+}
+</script>
+</body>
+</html>
